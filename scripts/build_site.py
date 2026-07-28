@@ -212,17 +212,32 @@ def build_rss(site: dict, episodes: list[dict]) -> None:
           <description>{xml_escape(episode['summary'])}</description>
         </item>""")
 
+    # xml-stylesheet: browsers show a raw document tree for an unstyled feed
+    # ("This XML file does not appear to have any style information"), which
+    # reads as broken to anyone who clicks the RSS link to look rather than to
+    # subscribe. Feed readers ignore this line entirely, so it can't affect
+    # subscribers. The declaration and the PI must both sit flush at the start
+    # of the file -- leading whitespace before <?xml makes the document
+    # malformed -- hence the dedented literal below.
+    #
+    # Also adds atom:link rel="self" (required for a clean RSS validation) and
+    # a <copyright> element, so the feed carries the same notice as the pages.
+    feed_url = absolute_url(site["site_url"], "rss.xml")
+    notice = f"© {copyright_years(site, episodes)} {notice_name(site)}. All rights reserved."
     rss = f"""<?xml version="1.0" encoding="UTF-8"?>
-    <rss version="2.0">
-      <channel>
-        <title>{xml_escape(site['site_name'])}</title>
-        <link>{xml_escape(site['site_url'])}</link>
-        <description>{xml_escape(site['description'])}</description>
-        <language>{xml_escape(site['language'])}</language>
-        {''.join(items)}
-      </channel>
-    </rss>
-    """
+<?xml-stylesheet type="text/xsl" href="/static/rss.xsl"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>{xml_escape(site['site_name'])}</title>
+    <link>{xml_escape(site['site_url'])}</link>
+    <atom:link href="{xml_escape(feed_url)}" rel="self" type="application/rss+xml"/>
+    <description>{xml_escape(site['description'])}</description>
+    <language>{xml_escape(site['language'])}</language>
+    <copyright>{xml_escape(notice)}</copyright>
+    {''.join(items)}
+  </channel>
+</rss>
+"""
     (PUBLIC_DIR / "rss.xml").write_text(rss, encoding="utf-8")
 
 
