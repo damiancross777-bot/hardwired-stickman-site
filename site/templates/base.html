@@ -16,7 +16,7 @@
      parse. tdm-reservation follows the W3C TDM Reservation Protocol;
      noai/noimageai are the de-facto convention several image and text
      crawlers honour. #}
-  <meta name="copyright" content="&copy; {{ copyright_years }} {{ site.copyright.holder }}. All rights reserved.">
+  <meta name="copyright" content="&copy; {{ copyright_years }} {{ notice_name }}. All rights reserved.">
   <meta name="rights" content="{{ site.site_url }}/copyright/">
   <link rel="license" href="{{ site.site_url }}/copyright/">
   <meta name="tdm-reservation" content="1">
@@ -45,7 +45,23 @@
     "name": site.site_name,
     "url": site.site_url,
     "logo": absolute_url(site.site_url, "static/img/logo.svg"),
-    "sameAs": [site.youtube_url, site.instagram_url, site.pinterest_url, site.twitter_url, site.threads_url]
+    "sameAs": [site.youtube_url, site.instagram_url, site.pinterest_url, site.twitter_url, site.threads_url],
+    "founder": {"@type": "Person", "name": site.copyright.holder,
+                "alternateName": site.copyright.holder_publishing_as}
+  } | tojson }}
+  </script>
+  {# States the pseudonym relationship in structured data too, so the
+     person-to-brand link is machine-readable and not only prose on
+     /copyright/ and /about/. #}
+  <script type="application/ld+json">
+  {{ {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": site.copyright.holder,
+    "alternateName": site.copyright.holder_publishing_as,
+    "url": site.site_url + "/about/",
+    "description": site.copyright.holder ~ " writes and publishes " ~ site.site_name ~ " — " ~ site.site_name ~ " is his publishing name.",
+    "sameAs": [site.youtube_url, site.instagram_url, site.twitter_url]
   } | tojson }}
   </script>
   {% endblock %}
@@ -87,7 +103,7 @@
       <a href="{{ site.threads_url }}" target="_blank" rel="noopener noreferrer">Threads</a>
     </nav>
     <p class="footer-copyright">
-      &copy; {{ copyright_years }} {{ site.copyright.holder }}. All rights reserved.
+      &copy; {{ copyright_years }} {{ notice_name }}. All rights reserved.
       Moral rights asserted. Text and data mining rights expressly reserved &mdash;
       <a href="/copyright/">full terms</a>.
     </p>

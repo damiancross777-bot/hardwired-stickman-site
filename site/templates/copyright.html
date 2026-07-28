@@ -12,18 +12,28 @@
   <div class="prose">
 
     <section class="copyright-notice">
-      <p><strong>&copy; {{ copyright_years }} {{ site.copyright.holder }}. All rights reserved.</strong></p>
+      <p><strong>&copy; {{ copyright_years }} {{ notice_name }}. All rights reserved.</strong></p>
       <p>All rights reserved in all media and in all territories, in perpetuity, for the full term of copyright and any renewals, restorations, reversions and extensions of it.</p>
     </section>
 
     <h2>1. Statement of copyright</h2>
-    <p>Copyright in the works described in section 3 is owned by <strong>{{ site.copyright.holder }}</strong> (&ldquo;the rights holder&rdquo;), an individual{% if site.copyright.holder_publishing_as %}, who writes, produces and publishes them under the name <strong>{{ site.copyright.holder_publishing_as }}</strong>{% endif %}. {{ site.copyright.holder }} is the sole author and first owner of copyright in those works. {% if site.copyright.holder_publishing_as %}&ldquo;{{ site.copyright.holder_publishing_as }}&rdquo; is a publishing and trading name, not a separate legal person; it holds no rights independently of {{ site.copyright.holder }}.{% endif %}</p>
+    <p>Copyright in the works described in section 4 is owned by <strong>{{ site.copyright.holder }}</strong> (&ldquo;the rights holder&rdquo;), an individual{% if site.copyright.holder_publishing_as %}, who writes, produces and publishes them under the name <strong>{{ site.copyright.holder_publishing_as }}</strong>{% endif %}. {{ site.copyright.holder }} is the sole author and first owner of copyright in those works. {% if site.copyright.holder_publishing_as %}&ldquo;{{ site.copyright.holder_publishing_as }}&rdquo; is a publishing and trading name, not a separate legal person; it holds no rights independently of {{ site.copyright.holder }}.{% endif %}</p>
     <p>The notice above is given in the form contemplated by Article III of the Universal Copyright Convention &mdash; the symbol &copy;, the name of the copyright proprietor, and the year of first publication.</p>
     <p>Protection arises automatically on creation. Under Article 5(2) of the <strong>Berne Convention for the Protection of Literary and Artistic Works</strong>, the enjoyment and exercise of copyright is not subject to any formality, and is independent of the existence of protection in the country of origin. These works are accordingly protected without registration in every country party to the Berne Convention, the Universal Copyright Convention, the WIPO Copyright Treaty, and the TRIPS Agreement &mdash; presently more than 180 states.</p>
     <p>This notice is therefore not a condition of protection. It is published to put the world on notice of the claim, to identify the rights holder for the purposes of attribution and licensing, and to defeat any subsequent plea of innocent or unintentional infringement in those jurisdictions where such a plea can reduce damages.</p>
     <p>The phrase &ldquo;All rights reserved&rdquo; is retained in the traditional form derived from the Buenos Aires Convention. No right is granted, waived, exhausted or licensed by implication, by estoppel, or by the act of publication on this website or on any third-party platform.</p>
 
+    {% if site.copyright.holder_publishing_as %}
+    <h2>2. Identity behind the {{ site.copyright.holder_publishing_as }} name</h2>
+    <p><strong>{{ site.copyright.holder_publishing_as }} is the publishing name of {{ site.copyright.holder }}.</strong> He is the individual who researches, writes, produces, narrates and publishes this material, and he is the sole author and copyright owner of it. The name is a pseudonym in the ordinary sense &mdash; a working identity for the channel &mdash; and not a company, partnership, collective or separate legal person.</p>
+    <p>This identification is published deliberately, and it matters for the term of protection rather than being a formality. Article 7(3) of the Berne Convention provides a shorter term for anonymous and pseudonymous works &mdash; but expressly excepts the case where the pseudonym leaves no doubt as to the author's identity, and the case where the author discloses his identity within that period, in each of which the ordinary term applies. The national implementations take the same shape: section 34 of the Australian Copyright Act 1968 applies the shorter term to a pseudonymous work only where the author's identity is not disclosed and is not generally known, and 17 U.S.C. &sect; 302(c) restores the ordinary life-plus-seventy term once the author is identified on the record.</p>
+    <p>By publicly and permanently associating <em>{{ site.copyright.holder_publishing_as }}</em> with <strong>{{ site.copyright.holder }}</strong> here, the author's identity is disclosed for the purposes of those provisions. The pseudonym remains the public identity of the work; the disclosure secures the full term of protection and gives the moral rights asserted below a named natural person to attach to.</p>
+    <p>Attribution to either name refers to the same person. Neither the use of the pseudonym nor its use on any third-party platform waives, limits or transfers any right described in this notice.</p>
+
+    <h2>3. Assertion of moral rights</h2>
+    {% else %}
     <h2>2. Assertion of moral rights</h2>
+    {% endif %}
     <p><strong>{{ site.copyright.holder }}</strong>, as the author of these works, <strong>hereby asserts</strong>, in accordance with Article 6<i>bis</i> of the Berne Convention, sections 77 and 78 of the United Kingdom's Copyright, Designs and Patents Act 1988, Part IX of the Australian Copyright Act 1968, and the equivalent provisions of every other jurisdiction recognising such rights:</p>
     <ul>
       <li><strong>The right of attribution</strong> &mdash; to be identified as the author of these works whenever they are published, performed, broadcast, communicated to the public, or adapted.</li>
@@ -33,7 +43,7 @@
     <p>Moral rights are asserted expressly and in writing because certain jurisdictions, notably the United Kingdom, require an express assertion before the right of attribution becomes enforceable. These rights are personal to {{ site.copyright.holder }} as a natural person, are not assigned with copyright, and are not waived.</p>
     <p>Where attribution is required or offered, the preferred form of credit is: <em>&ldquo;{{ site.copyright.holder }}{% if site.copyright.holder_publishing_as %} &mdash; {{ site.copyright.holder_publishing_as }}{% endif %}&rdquo;</em>, with a link to <a href="{{ site.site_url }}">{{ site.site_url | replace('https://', '') }}</a>.</p>
 
-    <h2>3. Works covered</h2>
+    <h2>4. Works covered</h2>
     <p>This notice applies to the whole of the material published by {{ site.site_name }} on this website, on YouTube, and on every other channel operated under this name, including without limitation:</p>
     <ul>
       <li><strong>Literary works</strong> &mdash; episode scripts, narration, the written articles on this site, titles, descriptions, chapter headings, the summaries and key findings, and all editorial text.</li>
@@ -44,7 +54,7 @@
     </ul>
     <p>No copyright is claimed in the underlying scientific facts, data, ideas, discoveries, theories or research findings themselves. Copyright subsists in the particular expression of them &mdash; the specific words, structure, imagery, ordering and presentation &mdash; not in the facts described.</p>
 
-    <h2>4. Reservation of text and data mining and machine learning rights</h2>
+    <h2>5. Reservation of text and data mining and machine learning rights</h2>
     <p>The rights holder <strong>expressly reserves</strong> all rights to carry out or authorise text and data mining, web scraping, corpus construction, and the extraction or reproduction of these works for the purpose of training, fine-tuning, evaluating, grounding or otherwise developing any artificial intelligence, machine learning, generative or large language model system.</p>
     <p>This is an express reservation of rights for the purposes of <strong>Article 4(3) of Directive (EU) 2019/790</strong> on copyright in the Digital Single Market, and an equivalent reservation under every other legal regime that permits rights holders to opt out of a text and data mining exception. It applies to commercial and non-commercial use alike.</p>
     <p>This reservation is made in human-readable form here and in machine-readable form by:</p>
@@ -55,7 +65,7 @@
     </ul>
     <p>Accessing, downloading, copying or retaining these works for any of the purposes described in this section, whether by automated means or otherwise, is not authorised and is not covered by any exception the rights holder is entitled to disapply.</p>
 
-    <h2>5. Permitted use</h2>
+    <h2>6. Permitted use</h2>
     <p>Nothing in this notice purports to exclude or restrict any use that applicable law permits without the rights holder's consent. In particular, this notice does not affect fair dealing for the purposes of criticism, review, quotation, parody, satire, news reporting, research or private study under Australian, United Kingdom, Canadian, New Zealand and comparable law; fair use under United States law; the quotation right under Article 10 of the Berne Convention; or any other applicable statutory exception.</p>
     <p>Beyond those exceptions, the following is permitted without seeking further permission:</p>
     <ul>
@@ -65,7 +75,7 @@
       <li>Personal, private, non-public use of a downloaded copy for individual study.</li>
     </ul>
 
-    <h2>6. Use requiring written permission</h2>
+    <h2>7. Use requiring written permission</h2>
     <p>The following require the rights holder's prior written consent and are not authorised by this notice:</p>
     <ul>
       <li>Re-uploading, mirroring, re-hosting or redistributing any episode, in whole or in substantial part, on any platform.</li>
@@ -77,16 +87,16 @@
     </ul>
     <p>Substantiality is assessed qualitatively as well as quantitatively: the reproduction of a short but distinctive passage may still be an infringement of a substantial part.</p>
 
-    <h2>7. Third-party material</h2>
-    <p>Each episode cites published scientific research. Copyright in those papers, and in any figure, table or passage quoted from them, remains with their respective authors and publishers. No claim of ownership is made over them. Such material is reproduced, where reproduced at all, in short extract for the purposes of criticism, review and reporting of research, with attribution to the original author, year and publication. Any rights holder who considers that material of theirs has been used beyond the scope of an applicable exception is invited to make contact using the details in section 9.</p>
+    <h2>8. Third-party material</h2>
+    <p>Each episode cites published scientific research. Copyright in those papers, and in any figure, table or passage quoted from them, remains with their respective authors and publishers. No claim of ownership is made over them. Such material is reproduced, where reproduced at all, in short extract for the purposes of criticism, review and reporting of research, with attribution to the original author, year and publication. Any rights holder who considers that material of theirs has been used beyond the scope of an applicable exception is invited to make contact using the details in section 10.</p>
 
-    <h2>8. Trade marks</h2>
+    <h2>9. Trade marks</h2>
     <p>&ldquo;{{ site.site_name }}&rdquo;, the {{ site.site_name }} logo, and the associated channel and account names and branding are trade marks of the rights holder, whether registered or unregistered. Rights in unregistered marks, including rights in passing off and under consumer protection legislation, are reserved. No licence to use them is granted, and they may not be used in any way that suggests endorsement of, or affiliation with, another party's goods, services or content.</p>
 
-    <h2>9. Licensing enquiries</h2>
+    <h2>10. Licensing enquiries</h2>
     <p>Licences are available and enquiries are genuinely welcome, including for educational and classroom use. Please write to <a href="mailto:{{ site.copyright.contact_email }}">{{ site.copyright.contact_email }}</a> setting out the material concerned, the intended use, the territory, the medium and the duration.</p>
 
-    <h2>10. Reporting infringement</h2>
+    <h2>11. Reporting infringement</h2>
     <p>Reports of suspected infringement should be sent to <a href="mailto:{{ site.copyright.contact_email }}">{{ site.copyright.contact_email }}</a>. To allow a report to be acted on promptly, and to meet the requirements applying to a notification under section 512(c)(3) of the United States Digital Millennium Copyright Act and comparable notice regimes elsewhere, please include:</p>
     <ol>
       <li>identification of the copyright work said to have been infringed;</li>
@@ -97,10 +107,10 @@
       <li>the physical or electronic signature of the complainant.</li>
     </ol>
 
-    <h2>11. No waiver; severability</h2>
+    <h2>12. No waiver; severability</h2>
     <p>A failure or delay in enforcing any right under this notice is not a waiver of that right or of any other right, and does not preclude later enforcement. If any provision of this notice is held to be invalid, unlawful or unenforceable in any jurisdiction, that provision is severed to the minimum extent necessary and the remainder continues in full force, both in that jurisdiction and in every other.</p>
 
-    <h2>12. Governing law</h2>
+    <h2>13. Governing law</h2>
     <p>This notice is governed by the law of {{ site.copyright.jurisdiction }}, without prejudice to the rights holder's ability to enforce copyright and moral rights under the law of any other jurisdiction in which those rights subsist, and without limiting any protection available under the international instruments referred to in section 1.</p>
 
     <h2>Last updated</h2>

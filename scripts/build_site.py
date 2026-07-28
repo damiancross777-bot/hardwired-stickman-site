@@ -85,6 +85,41 @@ def resolve_card_image(episode: dict) -> None:
     episode["card_image_is_photo"] = False
 
 
+def notice_name(site: dict) -> str:
+    """The name shown in the SHORT copyright notice (footer, meta, per-episode).
+
+    "Hardwired Stickman" is a pseudonym: a real, normal and fully protected way
+    to publish, but the term of protection differs depending on whether the
+    author behind it is publicly identified.
+
+    Under Berne Art. 7(3), a pseudonymous work gets 50 years from publication
+    rather than life + 50 -- EXCEPT where "the pseudonym adopted by the author
+    leaves no doubt as to his identity", or where the author discloses his
+    identity within that period, in which case the ordinary term applies. The
+    national implementations follow the same shape: Australia's Copyright Act
+    1968 s.34 gives 70 years from first publication for a pseudonymous work
+    unless the author's identity is disclosed or generally known, and
+    17 U.S.C. s.302(c) gives 95/120 years unless the author is identified in
+    Copyright Office records, whereupon it becomes life + 70.
+
+    So keeping the brand AND naming the person behind it is not a compromise
+    between the two -- it is strictly the stronger position: the pseudonym
+    stays the public identity, while the disclosure secures the longer term
+    and gives the moral-rights assertion a natural person to attach to.
+
+    notice_style: "both" (default) | "person" | "brand".
+    """
+    cfg = site.get("copyright") or {}
+    holder = cfg.get("holder") or site.get("author_name") or site.get("site_name")
+    brand = cfg.get("holder_publishing_as")
+    style = (cfg.get("notice_style") or "both").strip().lower()
+    if not brand or style == "person":
+        return holder
+    if style == "brand":
+        return brand
+    return f"{holder}, writing as {brand}"
+
+
 def copyright_years(site: dict, episodes: list[dict]) -> str:
     """"2026" or "2026-2027" -- first year of publication to the current year.
 
@@ -210,6 +245,7 @@ def main() -> None:
     # Global so base.html's footer + rights metadata get it on EVERY page
     # without each render_to() call having to remember to pass it.
     env.globals["copyright_years"] = copyright_years(site, episodes)
+    env.globals["notice_name"] = notice_name(site)
 
     categories: dict[str, list[dict]] = {}
     for episode in episodes:
