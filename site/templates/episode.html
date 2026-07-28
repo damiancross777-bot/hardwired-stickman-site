@@ -21,8 +21,14 @@
   "datePublished": episode.published_at,
   "dateModified": episode.updated_at,
   "mainEntityOfPage": episode.page_url,
-  "author": {"@type": "Organization", "name": site.author_name},
+  "author": {"@type": "Person", "name": site.copyright.holder},
   "publisher": {"@type": "Organization", "name": site.site_name},
+  "copyrightHolder": {"@type": "Person", "name": site.copyright.holder},
+  "copyrightYear": episode.published_at[:4],
+  "copyrightNotice": "© " ~ episode.published_at[:4] ~ " " ~ site.copyright.holder ~ ". All rights reserved.",
+  "creditText": site.copyright.holder ~ " — " ~ site.site_name,
+  "usageInfo": site.site_url ~ "/copyright/",
+  "license": site.site_url ~ "/copyright/",
   "image": episode.social_card_url
 } | tojson }}
 </script>
@@ -36,7 +42,11 @@
   "uploadDate": episode.published_at,
   "duration": episode.duration_iso,
   "embedUrl": "https://www.youtube.com/embed/" ~ episode.youtube_id,
-  "contentUrl": episode.youtube_url
+  "contentUrl": episode.youtube_url,
+  "copyrightHolder": {"@type": "Person", "name": site.copyright.holder},
+  "copyrightYear": episode.published_at[:4],
+  "creditText": site.copyright.holder ~ " — " ~ site.site_name,
+  "usageInfo": site.site_url ~ "/copyright/"
 } | tojson }}
 </script>
 {% endblock %}
