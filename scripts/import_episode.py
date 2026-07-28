@@ -244,6 +244,17 @@ def main() -> None:
         raise SystemExit(f"{out_path} already exists. Use --force to overwrite.")
     out_path.write_text(json.dumps(draft, indent=2, ensure_ascii=False), encoding="utf-8")
 
+    # Card artwork (28 Jul 2026): pull episodes/<dir>/web/<image> across now, so
+    # a freshly-imported episode doesn't also need a separate sync_web_images.py
+    # run. Deliberately non-fatal -- an episode with no web/ image is normal, and
+    # build_site.py falls back to the YouTube thumbnail then the stock SVG.
+    try:
+        from sync_web_images import sync_one
+        print("Card image: " + sync_one(draft))
+    except Exception as e:
+        print(f"Card image: skipped ({type(e).__name__}: {e}) -- "
+              f"run scripts/sync_web_images.py {slug} to retry")
+
     todo_count = json.dumps(draft).count("TODO")
     print(f"Wrote draft: {out_path}")
     print(f"Auto-filled: title, category, {len(sources)} source(s), {len(tags)} SEO keyword(s), "

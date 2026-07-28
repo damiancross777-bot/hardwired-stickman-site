@@ -10,6 +10,23 @@
   <link rel="alternate" type="application/rss+xml" title="{{ site.site_name }} RSS" href="/rss.xml">
   <link rel="stylesheet" href="/static/css/styles.css">
   <script defer src="/static/js/main.js"></script>
+  {# Rights metadata. The human-readable terms live at /copyright/; these give
+     the same reservation machine-readable form so it can actually bind an
+     automated crawler, rather than only existing as page text a bot won't
+     parse. tdm-reservation follows the W3C TDM Reservation Protocol;
+     noai/noimageai are the de-facto convention several image and text
+     crawlers honour. #}
+  <meta name="copyright" content="&copy; {{ copyright_years }} {{ site.copyright.holder }}. All rights reserved.">
+  <meta name="rights" content="{{ site.site_url }}/copyright/">
+  <link rel="license" href="{{ site.site_url }}/copyright/">
+  <meta name="tdm-reservation" content="1">
+  <meta name="tdm-policy" content="{{ site.site_url }}/copyright/">
+  {# index/follow stated explicitly: adding a robots meta that carried ONLY the
+     noai tokens would rely on every crawler ignoring tokens it doesn't know
+     and still defaulting to indexing. Spelling it out removes that risk --
+     ordinary search indexing is wanted, AI training is not. #}
+  <meta name="robots" content="index, follow, noai, noimageai">
+  <meta name="dcterms.rightsHolder" content="{{ site.copyright.holder }}">
   {% block social_meta %}{% endblock %}
   {% block structured_data %}
   <script type="application/ld+json">
@@ -60,6 +77,7 @@
       <p>{{ site.tagline }}</p>
     </div>
     <nav aria-label="Footer">
+      <a href="/copyright/">Copyright</a>
       <a href="/privacy/">Contact &amp; Privacy</a>
       <a href="/rss.xml">RSS</a>
       <a href="{{ site.youtube_url }}" target="_blank" rel="noopener noreferrer">YouTube</a>
@@ -68,6 +86,11 @@
       <a href="{{ site.twitter_url }}" target="_blank" rel="noopener noreferrer">X</a>
       <a href="{{ site.threads_url }}" target="_blank" rel="noopener noreferrer">Threads</a>
     </nav>
+    <p class="footer-copyright">
+      &copy; {{ copyright_years }} {{ site.copyright.holder }}. All rights reserved.
+      Moral rights asserted. Text and data mining rights expressly reserved &mdash;
+      <a href="/copyright/">full terms</a>.
+    </p>
   </footer>
 </body>
 </html>

@@ -66,14 +66,20 @@
     <p>{{ episode.answer }}</p>
   </section>
 
+  {# Heading counts the actual findings rather than assuming three -- real
+     episodes carry anywhere from 3 to 5, and the numbered list below made the
+     old hard-coded "Three" visibly wrong. #}
+  {% if episode.key_findings %}
+  {% set finding_count = episode.key_findings | length %}
   <section>
-    <h2>Three key findings</h2>
+    <h2>{{ finding_count | spell | capitalize }} key finding{{ '' if finding_count == 1 else 's' }}</h2>
     <ol class="findings">
       {% for finding in episode.key_findings %}
       <li><span>{{ "%02d" | format(loop.index) }}</span><p>{{ finding }}</p></li>
       {% endfor %}
     </ol>
   </section>
+  {% endif %}
 
   <div class="prose">{{ episode.article_html | safe }}</div>
 
@@ -88,6 +94,26 @@
       {% endfor %}
     </ol>
   </section>
+
+  {# Per-work notice carrying THIS episode's own first-publication year, which
+     is what a copyright notice is supposed to state -- the site-wide footer
+     range can't do that. Sits after the sources so the citation of other
+     people's research and the claim over this write-up read together. #}
+  <aside class="episode-copyright">
+    <p>
+      <strong>&copy; {{ episode.published_at[:4] }} {{ site.copyright.holder }}.</strong>
+      This article, its accompanying script, narration and artwork are original works.
+      All rights reserved; moral rights asserted; text and data mining and
+      AI-training rights expressly reserved.
+      Short quotation with attribution and a link is welcome &mdash; see
+      <a href="/copyright/">copyright &amp; licensing</a> for the full terms and
+      for licensing enquiries.
+    </p>
+    <p>
+      Copyright in the research cited above remains with its respective authors
+      and publishers; no ownership of it is claimed here.
+    </p>
+  </aside>
 
   {% if related %}
   <section>

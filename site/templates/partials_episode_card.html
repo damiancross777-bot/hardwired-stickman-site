@@ -1,7 +1,11 @@
 <article class="episode-card">
   <a class="card-link" href="/episodes/{{ episode.slug }}/">
-    <div class="card-art">
-      <img src="/static/img/card-stickman.svg" alt="">
+    <div class="card-art{% if episode.card_image_is_photo %} has-photo{% endif %}">
+      {# data-fallback is only emitted on the YouTube-thumbnail tier, where the
+         image can 404 (see resolve_card_image()). main.js walks the |-separated
+         chain and lands on the stock SVG if every entry fails. #}
+      <img src="{{ episode.card_image | default('/static/img/card-stickman.svg', true) }}" alt="" loading="lazy"
+        {%- if episode.card_image_fallback %} data-fallback="{{ episode.card_image_fallback }}"{% endif %}>
       <span>{{ episode.category }}</span>
     </div>
     <div class="card-body">

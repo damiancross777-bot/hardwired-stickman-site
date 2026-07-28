@@ -9,6 +9,14 @@
   "twitter_url": "https://x.com/Hardwired_Stick",
   "threads_url": "https://www.threads.net/@Hardwired_Stickman",
   "author_name": "Hardwired Stickman",
+  "copyright": {
+    "holder": "Hardwired Stickman",
+    "first_year": 2026,
+    "contact_email": "hardwiredstickman@gmail.com",
+    "jurisdiction": "New South Wales, Australia",
+    "jurisdiction_short": "Australia",
+    "block_ai_search": true
+  },
   "language": "en-AU",
   "timezone": "Australia/Sydney",
   "default_board": "Human Behaviour Explained",

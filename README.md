@@ -89,6 +89,42 @@ Everything the pipeline has no equivalent for is left as a `"TODO -- fill in bef
 
 to confirm nothing's missing before building.
 
+### 4b. Episode card artwork (added 28 Jul 2026)
+
+Every episode card used to render the same `card-stickman.svg`, which made the
+homepage grid monotonous. Each episode can now carry its own tile art.
+
+**To set one:** drop a single image into the production episode's `web/` folder —
+`episodes/<episode-dir>/web/` — then run menu.ps1 option **V**, which syncs
+images before it builds. Or sync alone:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\sync_web_images.py
+```
+
+The simplest source is the thumbnail already uploaded to YouTube — no resizing
+needed, the card crops to fit. Accepted extensions: `.jpg .jpeg .png .webp`.
+If several images are present, the first by filename wins. The file is copied to
+`content/episode_images/<slug>.<ext>` (committed to this repo) and served from
+`/static/episodes/`.
+
+`sync_web_images.py` only ever copies image files — it cannot modify an
+episode's JSON, so it's safe to run across the whole library even though most
+episodes have been hand-edited since import. `import_episode.py` calls the same
+helper, so a freshly-imported episode needs no separate sync.
+
+**Fallback chain**, best first, resolved in `build_site.py::resolve_card_image()`:
+
+1. The synced `web/` image — served from our own domain, works with no video live.
+2. `thumbnail_url` (YouTube's CDN) — zero work, but it hotlinks a third party.
+3. The stock SVG.
+
+Tier 2 is a stopgap, not the destination, and it is genuinely unreliable:
+`maxresdefault.jpg` isn't generated for every upload, and if a video isn't
+publicly reachable then *every* thumbnail size 404s. `main.js` walks
+maxres → mqdefault → the stock SVG client-side so a card never shows a broken
+image, but the fix for an episode that matters is to put a real file in `web/`.
+
 ## 5. Create a new episode from scratch (manual, no production data)
 
 ```powershell

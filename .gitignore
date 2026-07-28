@@ -8,3 +8,6 @@ output/
 .env
 state/
 *.log
+
+# Local safety copies made before scripted edits -- never deploy these
+*.pre-*-backup
