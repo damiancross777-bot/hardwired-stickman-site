@@ -1,10 +1,10 @@
 import sys, types as pytypes
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import pipeline  # noqa: E402
 
-EX = Path(__file__).resolve().parent.parent / "example_prompts.txt"
+EX = Path(__file__).resolve().parent.parent / "references" / "example_prompts.txt"
 
 
 class FakeOp:

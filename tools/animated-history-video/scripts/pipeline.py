@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Automate the manual Google Flow workflow: stills -> first/last-frame clips.
+"""Animated history video pipeline: topic -> script -> stills -> clips -> voiceover -> rough cut.
 
-  parse   pasted ChatGPT output  -> storyboard.json
-  images  every scene image (+ thumbnail) with Gemini image models
-  videos  every clip, start frame = image N, end frame = image N+1 (Veo 3.1)
-  run     parse + images + videos
-  export-flow         folder for the "Flow Automation" Chrome extension
-                      (Shivanshu85/Google-Flow-Automation)
-  export-swissmarley  pipeline.yaml for `gflow batch` (swissmarley/gflow-cli)
-  export-ffroliva     run_gflow.sh of `gflow video i2v` calls (ffroliva/gflow-cli)
-  export-flow-mcp     flow_generate payload + prompt for Claude (GTAI-1/flow-mcp)
-  These four use your Flow account/credits instead of the Veo API.
+Content steps (need GEMINI_API_KEY; voiceover needs ELEVENLABS_API_KEY; assemble needs ffmpeg):
+  ideas      10 topic ideas                                   -> ideas.json
+  plan       topic -> script, look cards, image + animation prompts, thumbnail, SEO -> storyboard.json
+  parse      pasted ChatGPT output (manual route)            -> storyboard.json
+  images     every scene still (+ thumbnail), Gemini image models
+  videos     every clip, start frame = image N, end frame = image N+1 (Veo 3.1)
+  voices     list your ElevenLabs voices
+  voiceover  narration for the whole script + per-scene timings
+  assemble   rough cut: clips fitted to the narration, captions.srt
+  auto       plan -> images -> videos -> voiceover -> assemble in one go
+  run        parse + images + videos
 
-Set GEMINI_API_KEY (https://aistudio.google.com/apikey). Re-running skips
-anything already on disk, so it is safe to resume after a failure.
+Use your Flow account instead of the Veo API for the clips:
+  export-flow / export-swissmarley / export-ffroliva / export-flow-mcp
+
+Keys can be exported or put in a .env file in the folder you run from. Re-running skips anything
+already on disk, so it is safe to resume after a failure.
 """
 from __future__ import annotations
 
@@ -27,53 +31,16 @@ import time
 from pathlib import Path
 
 import storyboard as sbmod
+from common import client, load_dotenv, log, pmap, retry  # noqa: F401
+import assemble as asm
+import plan as planner
+import voice
 
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gemini-2.5-flash-image")
 VIDEO_MODEL = os.getenv("VIDEO_MODEL", "veo-3.1-generate-preview")
 # Approximate USD per second of video, for the pre-flight estimate only.
 # Check current pricing at https://ai.google.dev/gemini-api/docs/pricing
 PRICE_PER_SEC = {"veo-3.1-generate-preview": 0.40, "veo-3.1-fast-generate-preview": 0.15}
-
-
-def log(msg: str) -> None:
-    print(msg, flush=True)
-
-
-def client():
-    from google import genai
-    key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not key:
-        sys.exit("Set GEMINI_API_KEY first (https://aistudio.google.com/apikey).")
-    return genai.Client(api_key=key)
-
-
-def retry(fn, what: str, tries: int = 5):
-    delay = 5
-    for attempt in range(1, tries + 1):
-        try:
-            return fn()
-        except Exception as e:  # noqa: BLE001 - SDK raises several types
-            msg = str(e)
-            transient = any(t in msg for t in ("429", "500", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "timed out"))
-            if attempt == tries or not transient:
-                raise
-            log(f"  {what}: {msg[:90]} - retry {attempt}/{tries - 1} in {delay}s")
-            time.sleep(delay)
-            delay *= 2
-
-
-def pmap(fn, items, workers: int):
-    """Run fn over items concurrently; collect failures instead of aborting."""
-    failures = []
-    with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = {ex.submit(fn, i): i for i in items}
-        for f in cf.as_completed(futs):
-            try:
-                f.result()
-            except Exception as e:  # noqa: BLE001
-                failures.append((futs[f], e))
-                log(f"  FAILED {futs[f]}: {str(e)[:200]}")
-    return failures
 
 
 # ---------------------------------------------------------------- images
@@ -193,7 +160,9 @@ def cmd_videos(a, sb) -> list:
     log(f"videos: {len(jobs)} clips, {secs}s total with {a.video_model}{est}")
     if a.dry_run or not jobs:
         return []
-    if not a.yes and sys.stdin.isatty():
+    if not a.yes:
+        if not sys.stdin.isatty():
+            sys.exit("Spending needs approval: re-run with --yes once the cost above is accepted.")
         if input("Proceed and spend that? [y/N] ").strip().lower() != "y":
             sys.exit("aborted")
     c = client()
@@ -355,7 +324,7 @@ def load_sb(a) -> sbmod.Storyboard:
     if not paths and store.exists():
         paths = [store]
     if not paths:
-        sys.exit("No input. Pass the pasted ChatGPT text file(s), e.g. prompts.txt")
+        sys.exit(f"No storyboard in {root}. Run `plan --topic \"...\"` first, or pass pasted prompt files (e.g. prompts.txt).")
     sb = sbmod.load(paths)
     store.write_text(json.dumps(sb.to_json(), indent=2, ensure_ascii=False))
     n_i = sum(1 for s in sb.scenes.values() if s.image_prompt)
@@ -365,20 +334,34 @@ def load_sb(a) -> sbmod.Storyboard:
     return sb
 
 
-def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["parse", "images", "videos", "run", "export-flow", "export-swissmarley", "export-ffroliva", "export-flow-mcp"])
-    p.add_argument("inputs", nargs="*", help="text/JSON files with the pasted ChatGPT prompts")
+def add_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("command", choices=["ideas", "plan", "parse", "images", "videos", "voices", "voiceover",
+                                       "assemble", "auto", "run", "export-flow", "export-swissmarley",
+                                       "export-ffroliva", "export-flow-mcp"])
+    p.add_argument("inputs", nargs="*", help="(parse/run/export) text or JSON files with pasted ChatGPT prompts")
     p.add_argument("-o", "--out", default="project", help="project folder (default: ./project)")
+    p.add_argument("--topic", help="video topic (plan/auto)")
+    p.add_argument("--minutes", type=int, default=5, help="target video length (default 5)")
+    p.add_argument("--niche", default="", help="optional focus for `ideas`")
+    p.add_argument("--pick", type=int, help="use idea N from ideas.json as the topic")
+    p.add_argument("--master-prompt", help="your own style/master prompt file (.md/.txt/.pdf); default: references/house-style.md")
     p.add_argument("--only", type=int, nargs="*", help="only these scene numbers")
     p.add_argument("--force", action="store_true", help="regenerate even if the file exists")
     p.add_argument("--dry-run", action="store_true", help="show what would run; spend nothing")
     p.add_argument("--yes", action="store_true", help="skip the spend confirmation")
+    p.add_argument("--stop-after", choices=["plan", "images", "videos", "voiceover"], help="auto: stop after this stage")
     p.add_argument("--image-model", default=IMAGE_MODEL)
     p.add_argument("--video-model", default=VIDEO_MODEL,
                    help="veo-3.1-generate-preview (best) or veo-3.1-fast-generate-preview (cheaper)")
     p.add_argument("--resolution", default="720p", choices=["720p", "1080p"])
     p.add_argument("--keep-audio", action="store_true", help="keep Veo's generated audio (default: off)")
+    p.add_argument("--voice", default=os.getenv("ELEVEN_VOICE_ID"), help="ElevenLabs voice id (or ELEVEN_VOICE_ID)")
+    p.add_argument("--eleven-model", default=voice.DEFAULT_MODEL)
+    p.add_argument("--voice-chunk-chars", type=int, default=4500, help="max characters per ElevenLabs request")
+    p.add_argument("--voice-speed", type=float, default=1.0)
+    p.add_argument("--max-slow", type=float, default=1.25, help="assemble: slow a short clip by at most this factor")
+    p.add_argument("--music", help="assemble: background music file (looped under the voice)")
+    p.add_argument("--music-volume", type=float, default=0.12)
     p.add_argument("--flow-project", default="history_video", help="Flow project name (export-* commands)")
     p.add_argument("--flow-project-id", default=None, help="existing Flow project id (export-ffroliva)")
     p.add_argument("--flow-model", default=None, help="model label as that tool names it; omit for Flow's default")
@@ -386,18 +369,91 @@ def main() -> None:
     p.add_argument("--max-credits", type=int, default=None, help="per-clip credit cap, where the tool supports it")
     p.add_argument("--workers", type=int, default=4, help="parallel image requests")
     p.add_argument("--video-workers", type=int, default=3, help="parallel video jobs")
-    a = p.parse_args()
 
+
+def resolve_topic(a) -> str:
+    if a.topic:
+        return a.topic
+    ideas = Path(a.out) / "ideas.json"
+    if a.pick and ideas.exists():
+        items = json.loads(ideas.read_text())
+        if 1 <= a.pick <= len(items):
+            return items[a.pick - 1]["title"]
+    sys.exit("Give a topic: --topic \"...\" (or run `ideas`, then --pick N).")
+
+
+def cmd_ideas(a) -> None:
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    items = planner.make_ideas(client(), planner.load_master(a.master_prompt), a.minutes, a.niche)
+    (out / "ideas.json").write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    for i, it in enumerate(items, 1):
+        log(f"{i:>2}. {it.get('title')}\n     {it.get('era', '')} | {it.get('hook', '')} | {it.get('virality', '')}")
+    log(f"\nPick one: pipeline.py plan --pick N -o {a.out} --minutes {a.minutes}")
+
+
+def confirm(msg: str, a) -> None:
+    log(msg)
+    if not a.yes and not a.dry_run:
+        if not sys.stdin.isatty():
+            sys.exit("Not confirmed (non-interactive). Re-run with --yes to approve the spend.")
+        if input("Proceed? [y/N] ").strip().lower() != "y":
+            sys.exit("aborted")
+
+
+def cmd_auto(a) -> list:
+    store = Path(a.out) / "storyboard.json"
+    if not store.exists() or a.force:
+        planner.run_plan(client(), Path(a.out), resolve_topic(a), a.minutes, a.master_prompt)
+    if a.stop_after == "plan":
+        return []
     sb = load_sb(a)
+    failures = cmd_images(a, sb)
+    if failures or a.stop_after == "images":
+        return failures
+    confirm(f"About to generate {len(sb.scenes)} clips with {a.video_model} and a voiceover "
+            "(both billed). Review images/ first if you haven't.", a)
+    a.yes = True  # one confirmation covers the clip step
+    failures = cmd_videos(a, sb)
+    if failures or a.stop_after == "videos":
+        return failures
+    voice.cmd_voiceover(a, sb)
+    if a.stop_after == "voiceover":
+        return []
+    asm.cmd_assemble(a, sb)
+    return []
+
+
+def main() -> None:
+    load_dotenv()
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_args(p)
+    a = p.parse_args()
     failures = []
-    if a.command in ("images", "run"):
-        failures += cmd_images(a, sb)
-    if a.command in ("videos", "run"):
-        failures += cmd_videos(a, sb)
-    exporters = {"export-flow": cmd_export_flow, "export-swissmarley": cmd_export_swissmarley,
-                 "export-ffroliva": cmd_export_ffroliva, "export-flow-mcp": cmd_export_flow_mcp}
-    if a.command in exporters:
-        exporters[a.command](a, sb)
+    if a.command == "ideas":
+        return cmd_ideas(a)
+    if a.command == "voices":
+        for vid, name, desc in voice.list_voices():
+            log(f"{vid}  {name}  {desc}")
+        return
+    if a.command == "plan":
+        planner.run_plan(client(), Path(a.out), resolve_topic(a), a.minutes, a.master_prompt)
+        return
+    if a.command == "auto":
+        failures = cmd_auto(a)
+    else:
+        sb = load_sb(a)
+        if a.command in ("images", "run"):
+            failures += cmd_images(a, sb)
+        if a.command in ("videos", "run"):
+            failures += cmd_videos(a, sb)
+        if a.command == "voiceover":
+            voice.cmd_voiceover(a, sb)
+        if a.command == "assemble":
+            asm.cmd_assemble(a, sb)
+        exporters = {"export-flow": cmd_export_flow, "export-swissmarley": cmd_export_swissmarley,
+                     "export-ffroliva": cmd_export_ffroliva, "export-flow-mcp": cmd_export_flow_mcp}
+        if a.command in exporters:
+            exporters[a.command](a, sb)
     if failures:
         log(f"\n{len(failures)} failed; re-run the same command to retry just those.")
         sys.exit(1)

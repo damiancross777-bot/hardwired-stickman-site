@@ -1,10 +1,10 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import storyboard as sb  # noqa: E402
 
-SAMPLE = Path(__file__).resolve().parent.parent / "example_prompts.txt"
+SAMPLE = Path(__file__).resolve().parent.parent / "references" / "example_prompts.txt"
 
 
 def test_parses_images_videos_thumbnail():
