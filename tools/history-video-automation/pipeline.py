@@ -5,6 +5,8 @@
   images  every scene image (+ thumbnail) with Gemini image models
   videos  every clip, start frame = image N, end frame = image N+1 (Veo 3.1)
   run     parse + images + videos
+  export-flow  write a folder for the "Flow Automation" Chrome extension
+          (Shivanshu85/Google-Flow-Automation) instead of using the Veo API
 
 Set GEMINI_API_KEY (https://aistudio.google.com/apikey). Re-running skips
 anything already on disk, so it is safe to resume after a failure.
@@ -196,6 +198,51 @@ def cmd_videos(a, sb) -> list:
     return pmap(run, jobs, a.video_workers)
 
 
+# ---------------------------------------------------------------- flow export
+FLOW_README = """Flow Automation export  (extension: https://github.com/Shivanshu85/Google-Flow-Automation)
+
+Uses your own Google Flow account/credits instead of the Gemini API.
+
+1. chrome://extensions -> Developer mode -> Load unpacked -> the extension folder.
+2. Open a Flow project (labs.google/fx/tools/flow). The side panel appears.
+3. Mode: "Frame to Video". Image option: "First and last frame images for each prompt"
+   (2 images per prompt). Model: Veo 3.1. Aspect: 16:9.
+4. Upload EVERY file in frames/ at once, then click the "Name" sort button.
+   The extension gives prompt i the images at positions 2i and 2i+1, so the order
+   must be 001a, 001b, 002a, 002b ... Check the thumbnails before running.
+5. Upload prompts.txt (or paste it). Prompts are blank-line separated.
+6. Add to Queue -> Run. Clip i = start frame (a) -> end frame (b).
+   The LAST clip has a single frame (no next scene), as in the manual workflow.
+"""
+
+
+def cmd_export_flow(a, sb) -> list:
+    root = Path(a.out)
+    imgs, out = root / "images", root / "flow_export"
+    frames = out / "frames"; frames.mkdir(parents=True, exist_ok=True)
+    scenes = [s for s in sb.ordered() if s.video_prompt]
+    if not scenes:
+        sys.exit("No video prompts found; paste the video clip prompts into the input file.")
+    import shutil
+    paras, problems = [], []
+    for i, s in enumerate(scenes, 1):
+        pair = [("a", s.n)]
+        if i < len(scenes):
+            pair.append(("b", scenes[i].n))
+        for tag, n in pair:
+            src = imgs / f"scene_{n:03d}.png"
+            if not src.exists():
+                problems.append(src.name); continue
+            shutil.copyfile(src, frames / f"{i:03d}{tag}_scene_{n:03d}.png")
+        paras.append(s.video_prompt)
+    if problems:
+        sys.exit("Missing images (run `images` first): " + ", ".join(sorted(set(problems))))
+    (out / "prompts.txt").write_text("\n\n".join(paras) + "\n", encoding="utf-8")
+    (out / "README.txt").write_text(FLOW_README, encoding="utf-8")
+    log(f"flow export: {len(paras)} prompts, {len(list(frames.iterdir()))} frames -> {out}")
+    return []
+
+
 # ---------------------------------------------------------------- cli
 def load_sb(a) -> sbmod.Storyboard:
     root = Path(a.out); root.mkdir(parents=True, exist_ok=True)
@@ -216,7 +263,7 @@ def load_sb(a) -> sbmod.Storyboard:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["parse", "images", "videos", "run"])
+    p.add_argument("command", choices=["parse", "images", "videos", "run", "export-flow"])
     p.add_argument("inputs", nargs="*", help="text/JSON files with the pasted ChatGPT prompts")
     p.add_argument("-o", "--out", default="project", help="project folder (default: ./project)")
     p.add_argument("--only", type=int, nargs="*", help="only these scene numbers")
@@ -238,6 +285,8 @@ def main() -> None:
         failures += cmd_images(a, sb)
     if a.command in ("videos", "run"):
         failures += cmd_videos(a, sb)
+    if a.command == "export-flow":
+        cmd_export_flow(a, sb)
     if failures:
         log(f"\n{len(failures)} failed; re-run the same command to retry just those.")
         sys.exit(1)

@@ -51,3 +51,20 @@ def test_resume_skips_existing(tmp_path, monkeypatch):
     n = len(fake.video_calls)
     monkeypatch.setattr(sys, "argv", argv); pipeline.main()
     assert len(fake.video_calls) == n
+
+
+def test_export_flow_pairs_frames_for_extension(tmp_path, monkeypatch):
+    # three scenes so a middle image is reused as both an end and a start frame
+    txt = tmp_path / "p.txt"
+    txt.write_text("".join(
+        f'IMAGE {n}\nImage Prompt: "img{n}"\nVIDEO CLIP {n}\nAnimation Prompt: "move{n}"\n' for n in (1, 2, 3)))
+    out = tmp_path / "proj"; (out / "images").mkdir(parents=True)
+    for n in (1, 2, 3):
+        (out / "images" / f"scene_{n:03d}.png").write_bytes(bytes([n]))
+    monkeypatch.setattr(sys, "argv", ["pipeline.py", "export-flow", str(txt), "-o", str(out)])
+    pipeline.main()
+    fx = out / "flow_export"
+    names = sorted(p.name for p in (fx / "frames").iterdir())
+    assert names == ["001a_scene_001.png", "001b_scene_002.png", "002a_scene_002.png",
+                     "002b_scene_003.png", "003a_scene_003.png"]
+    assert (fx / "prompts.txt").read_text().split("\n\n") == ["move1", "move2", "move3\n"]

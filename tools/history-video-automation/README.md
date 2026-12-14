@@ -47,6 +47,30 @@ Useful flags: `--only 4 5` redo specific scenes (with `--force` to overwrite),
 
 Re-running is safe: finished files are skipped, so failures resume where they stopped.
 
+## Option B: use your Flow account via a Chrome extension (no API cost)
+If you'd rather spend Flow credits than API money, the video step can be done by the
+community extension **[Shivanshu85/Google-Flow-Automation](https://github.com/Shivanshu85/Google-Flow-Automation)**.
+It supports "Frame to Video" with *first and last frame images for each prompt*,
+which is this workflow. The tool prepares its inputs:
+
+```bash
+python pipeline.py images prompts.txt -o my_video      # stills still come from the API (cheap)
+python pipeline.py export-flow -o my_video             # -> my_video/flow_export/{prompts.txt, frames/, README.txt}
+```
+Each frame is written twice, as adjacent pairs (`001a`, `001b`, `002a`, ...), because the
+extension assigns images to prompts two at a time in sorted order, while our clips share
+frames (clip N ends on the image clip N+1 starts from). Follow `flow_export/README.txt`.
+
+Reviewed but not used: [MuazAshraf/flow_automation_tool](https://github.com/MuazAshraf/flow_automation_tool)
+(VeoFlow). Its frames mode pauses so you add the first frame by hand and has no end-frame
+support, so it doesn't automate this workflow.
+
+Caveats: these are third-party extensions that click through Flow's web UI, so they break
+when Google changes the page, run in your logged-in browser, and may conflict with
+Google Labs' terms on automated use. They are not vendored here (neither repo ships a
+LICENSE file); install them from their repos. I read their code for network calls and found
+none beyond labs.google, but I have not run them against live Flow.
+
 ## Behaviour to know
 - Clip *N* starts on image *N* and ends on image *N+1*, exactly as in the video.
   The last clip has no next image, so it uses a start frame only.
