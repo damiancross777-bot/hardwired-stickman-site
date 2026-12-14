@@ -1,0 +1,39 @@
+📸 Batch 1 of 4 — here are the first 5 image prompts:
+
+---
+
+**IMAGE 1 — for Script §1**
+
+**Script Line:** "The year is 1206. On the cold, windswept steppe of Mongolia, a man named Temüjin is declared Genghis Khan."
+
+**Image Prompt:** "Extreme wide shot of a windswept Mongolian steppe at dusk, a lone figure on a hill, tall and lean, with a large round bulbous rosy-pink nose.
+Overcast cool blue-grey light with warm amber accents. Cinematic painterly art-house 3D animation frame, 16:9 horizontal. NOT Pixar, NOT anime."
+
+Should I generate these 5 images? Type yes to generate, or skip.
+
+---
+
+**IMAGE 2 — for Script §2**
+
+**Script Line:** "He begins with scattered tribes."
+
+**Image Prompt:** "Wide shot of a nomad camp of felt yurts, smoke rising, warm firelight. Cinematic painterly art-house 3D animation frame, 16:9 horizontal."
+
+**VIDEO CLIP 1 — from Image 1**
+
+**Narration during this clip:** "The year is 1206."
+
+**Seedance Animation Prompt:** "Slow push-in on the lone rider. Grass sways in the wind, cloak flutters.
+Maintain painterly matte textured quality. NO morphing."
+
+**Duration: 8 seconds** Model: Seedance 2.5 Aspect Ratio: 16:9
+
+**VIDEO CLIP 2 — from Image 2**
+
+Narration during this clip: "He begins with scattered tribes."
+
+Seedance Animation Prompt: "Slow pan left across the camp, smoke drifting upward."
+
+Duration: 7 seconds
+
+THUMBNAIL PROMPT: "Huge bold yellow text GENGHIS in the foreground, painterly warrior with an oversized nose, dark moody steppe, 16:9."
