@@ -24,7 +24,10 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-_MD = re.compile(r"[*#_`>]+")
+# Markdown emphasis markers only (**bold**, __bold__). Single * _ # ` characters are
+# kept because they can be legitimate prompt content.
+_MD = re.compile(r"\*\*|__")
+_LEAD = re.compile(r"^[\s#>]+")
 _IMG_HDR = re.compile(r"^\W*IMAGE\s*#?\s*(\d+)\b", re.I)
 _VID_HDR = re.compile(r"^\W*VIDEO\s*CLIP\s*#?\s*(\d+)\b", re.I)
 _THUMB_HDR = re.compile(r"^\W*THUMBNAIL\b", re.I)
@@ -100,7 +103,7 @@ def parse_text(text: str, sb: Storyboard | None = None) -> Storyboard:
         capture = None
 
     for raw in text.splitlines():
-        line = _MD.sub("", raw).strip()
+        line = _LEAD.sub("", _MD.sub("", raw)).strip()
         if m := _IMG_HDR.match(line):
             flush(); kind = "img"; scene = sb.scene(int(m[1])); continue
         if m := _VID_HDR.match(line):

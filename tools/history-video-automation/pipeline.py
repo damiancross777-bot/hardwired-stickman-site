@@ -5,8 +5,12 @@
   images  every scene image (+ thumbnail) with Gemini image models
   videos  every clip, start frame = image N, end frame = image N+1 (Veo 3.1)
   run     parse + images + videos
-  export-flow  write a folder for the "Flow Automation" Chrome extension
-          (Shivanshu85/Google-Flow-Automation) instead of using the Veo API
+  export-flow         folder for the "Flow Automation" Chrome extension
+                      (Shivanshu85/Google-Flow-Automation)
+  export-swissmarley  pipeline.yaml for `gflow batch` (swissmarley/gflow-cli)
+  export-ffroliva     run_gflow.sh of `gflow video i2v` calls (ffroliva/gflow-cli)
+  export-flow-mcp     flow_generate payload + prompt for Claude (GTAI-1/flow-mcp)
+  These four use your Flow account/credits instead of the Veo API.
 
 Set GEMINI_API_KEY (https://aistudio.google.com/apikey). Re-running skips
 anything already on disk, so it is safe to resume after a failure.
@@ -15,7 +19,9 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import json
 import os
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -243,6 +249,104 @@ def cmd_export_flow(a, sb) -> list:
     return []
 
 
+# ---------------------------------------------------------------- other Flow back-ends
+def flow_clips(a, sb) -> list[dict]:
+    """Clip N: start = image N, end = image N+1 (last clip: start only). Absolute paths."""
+    imgs = (Path(a.out) / "images").resolve()
+    scenes = [s for s in sb.ordered() if s.video_prompt]
+    if not scenes:
+        sys.exit("No video prompts found; paste the video clip prompts into the input file.")
+    clips, missing = [], []
+    for i, s in enumerate(scenes):
+        start = imgs / f"scene_{s.n:03d}.png"
+        end = imgs / f"scene_{scenes[i + 1].n:03d}.png" if i + 1 < len(scenes) else None
+        for f in (start, end):
+            if f is not None and not f.exists():
+                missing.append(f.name)
+        clips.append({"n": s.n, "prompt": s.video_prompt, "start": start, "end": end})
+    if missing:
+        sys.exit("Missing images (run `images` first): " + ", ".join(sorted(set(missing))))
+    return clips
+
+
+def _q(s: str) -> str:  # JSON string == valid double-quoted YAML scalar
+    return json.dumps(s, ensure_ascii=False)
+
+
+def cmd_export_swissmarley(a, sb) -> list:
+    out = Path(a.out) / "flow_export_swissmarley"; out.mkdir(parents=True, exist_ok=True)
+    lines = ["jobs:"]
+    for c in flow_clips(a, sb):
+        lines += [f"  - id: clip-{c['n']:03d}", "    type: video",
+                  f"    project: {_q(a.flow_project)}", f"    prompt: {_q(c['prompt'])}"]
+        if a.flow_model:
+            lines.append(f"    model: {_q(a.flow_model)}")
+        lines += ['    ratio: "16:9"', f"    duration: {a.flow_duration}", "    outputs: 1",
+                  f"    startFrame: {_q(str(c['start']))}"]
+        if c["end"]:
+            lines.append(f"    endFrame: {_q(str(c['end']))}")
+    (out / "pipeline.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out / "README.txt").write_text(
+        "Tool: https://github.com/swissmarley/gflow-cli  (npm i -g @swissmarley/gflow-cli)\n"
+        "1. gflow auth login      (sign in once in the Chrome window it opens)\n"
+        "2. gflow doctor\n"
+        "3. Create/open the Flow project named in pipeline.yaml (or edit `project:`).\n"
+        "4. gflow batch pipeline.yaml --continue-on-failure --out ./clips_flow\n"
+        "Jobs run one at a time. Try the first job alone before the whole batch.\n", encoding="utf-8")
+    log(f"swissmarley export -> {out / 'pipeline.yaml'}")
+    return []
+
+
+def cmd_export_ffroliva(a, sb) -> list:
+    out = Path(a.out) / "flow_export_ffroliva"; out.mkdir(parents=True, exist_ok=True)
+    clips_dir = (Path(a.out) / "clips_flow").resolve()
+    sh = ["#!/usr/bin/env bash", "# Generated. Tool: https://github.com/ffroliva/gflow-cli  (pip install gflow-cli)",
+          "# Each call is billed in Flow credits and is NOT retried automatically; run one first.",
+          "set -u", f'mkdir -p {shlex.quote(str(clips_dir))}', ""]
+    for c in flow_clips(a, sb):
+        cmd = ["gflow", "video", "i2v", "--initial-frame", str(c["start"])]
+        if c["end"]:
+            cmd += ["--end-frame", str(c["end"])]
+        cmd += ["--aspect", "16:9", "--duration", str(a.flow_duration)]
+        if a.flow_model:
+            cmd += ["--model", a.flow_model]
+        if a.flow_project_id:
+            cmd += ["--project", a.flow_project_id]
+        if a.max_credits is not None:
+            cmd += ["--max-credits", str(a.max_credits)]
+        cmd += ["--out-file", str(clips_dir / f"clip_{c['n']:03d}.mp4"), c["prompt"]]
+        sh.append(f"[ -f {shlex.quote(str(clips_dir / ('clip_%03d.mp4' % c['n'])))} ] || "
+                  + " ".join(shlex.quote(x) for x in cmd))
+    p = out / "run_gflow.sh"
+    p.write_text("\n".join(sh) + "\n", encoding="utf-8"); p.chmod(0o755)
+    log(f"ffroliva export -> {p}  (skips clips that already exist)")
+    return []
+
+
+def cmd_export_flow_mcp(a, sb) -> list:
+    out = Path(a.out) / "flow_export_flow_mcp"; out.mkdir(parents=True, exist_ok=True)
+    scenes = []
+    for c in flow_clips(a, sb):
+        sc = {"prompt": c["prompt"], "type": "video", "aspect_ratio": "16:9",
+              "first_frame": str(c["start"]), "max_credits": a.max_credits or 25}
+        if c["end"]:
+            sc["last_frame"] = str(c["end"])
+        if a.flow_model:
+            sc["model"] = a.flow_model
+        if a.flow_duration and a.flow_model and "omni" in a.flow_model.lower():
+            sc["duration"] = a.flow_duration
+        scenes.append(sc)
+    payload = {"project": a.flow_project, "scenes": scenes}
+    (out / "flow_generate.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out / "ask_claude.txt").write_text(
+        "With the flow-mcp tools connected, call flow_status first. Then call flow_generate\n"
+        f"with exactly the JSON in {out / 'flow_generate.json'} (do not edit prompts or frames).\n"
+        "Keep calling flow_wait until finished is true, and tell me which scenes failed.\n"
+        "Do this for the first scene alone before queueing the rest.\n", encoding="utf-8")
+    log(f"flow-mcp export: {len(scenes)} scenes -> {out}")
+    return []
+
+
 # ---------------------------------------------------------------- cli
 def load_sb(a) -> sbmod.Storyboard:
     root = Path(a.out); root.mkdir(parents=True, exist_ok=True)
@@ -253,7 +357,7 @@ def load_sb(a) -> sbmod.Storyboard:
     if not paths:
         sys.exit("No input. Pass the pasted ChatGPT text file(s), e.g. prompts.txt")
     sb = sbmod.load(paths)
-    store.write_text(__import__("json").dumps(sb.to_json(), indent=2, ensure_ascii=False))
+    store.write_text(json.dumps(sb.to_json(), indent=2, ensure_ascii=False))
     n_i = sum(1 for s in sb.scenes.values() if s.image_prompt)
     n_v = sum(1 for s in sb.scenes.values() if s.video_prompt)
     log(f"storyboard: {len(sb.scenes)} scenes, {n_i} image prompts, {n_v} video prompts, "
@@ -263,7 +367,7 @@ def load_sb(a) -> sbmod.Storyboard:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["parse", "images", "videos", "run", "export-flow"])
+    p.add_argument("command", choices=["parse", "images", "videos", "run", "export-flow", "export-swissmarley", "export-ffroliva", "export-flow-mcp"])
     p.add_argument("inputs", nargs="*", help="text/JSON files with the pasted ChatGPT prompts")
     p.add_argument("-o", "--out", default="project", help="project folder (default: ./project)")
     p.add_argument("--only", type=int, nargs="*", help="only these scene numbers")
@@ -275,6 +379,11 @@ def main() -> None:
                    help="veo-3.1-generate-preview (best) or veo-3.1-fast-generate-preview (cheaper)")
     p.add_argument("--resolution", default="720p", choices=["720p", "1080p"])
     p.add_argument("--keep-audio", action="store_true", help="keep Veo's generated audio (default: off)")
+    p.add_argument("--flow-project", default="history_video", help="Flow project name (export-* commands)")
+    p.add_argument("--flow-project-id", default=None, help="existing Flow project id (export-ffroliva)")
+    p.add_argument("--flow-model", default=None, help="model label as that tool names it; omit for Flow's default")
+    p.add_argument("--flow-duration", type=int, default=8, help="clip seconds for export-* (default 8)")
+    p.add_argument("--max-credits", type=int, default=None, help="per-clip credit cap, where the tool supports it")
     p.add_argument("--workers", type=int, default=4, help="parallel image requests")
     p.add_argument("--video-workers", type=int, default=3, help="parallel video jobs")
     a = p.parse_args()
@@ -285,8 +394,10 @@ def main() -> None:
         failures += cmd_images(a, sb)
     if a.command in ("videos", "run"):
         failures += cmd_videos(a, sb)
-    if a.command == "export-flow":
-        cmd_export_flow(a, sb)
+    exporters = {"export-flow": cmd_export_flow, "export-swissmarley": cmd_export_swissmarley,
+                 "export-ffroliva": cmd_export_ffroliva, "export-flow-mcp": cmd_export_flow_mcp}
+    if a.command in exporters:
+        exporters[a.command](a, sb)
     if failures:
         log(f"\n{len(failures)} failed; re-run the same command to retry just those.")
         sys.exit(1)

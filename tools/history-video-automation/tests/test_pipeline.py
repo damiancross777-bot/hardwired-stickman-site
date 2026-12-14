@@ -68,3 +68,53 @@ def test_export_flow_pairs_frames_for_extension(tmp_path, monkeypatch):
     assert names == ["001a_scene_001.png", "001b_scene_002.png", "002a_scene_002.png",
                      "002b_scene_003.png", "003a_scene_003.png"]
     assert (fx / "prompts.txt").read_text().split("\n\n") == ["move1", "move2", "move3\n"]
+
+
+def _project(tmp_path, n=3):
+    txt = tmp_path / "p.txt"
+    txt.write_text("".join(f'IMAGE {i}\nImage Prompt: "i{i}"\nVIDEO CLIP {i}\nAnimation Prompt: "move {i}"\n'
+                           for i in range(1, n + 1)))
+    out = tmp_path / "proj"; (out / "images").mkdir(parents=True)
+    for i in range(1, n + 1):
+        (out / "images" / f"scene_{i:03d}.png").write_bytes(b"x")
+    return txt, out
+
+
+def _run(monkeypatch, *argv):
+    monkeypatch.setattr(sys, "argv", ["pipeline.py", *argv]); pipeline.main()
+
+
+def test_export_swissmarley_yaml(tmp_path, monkeypatch):
+    txt, out = _project(tmp_path)
+    _run(monkeypatch, "export-swissmarley", str(txt), "-o", str(out), "--flow-project", "My Proj")
+    y = (out / "flow_export_swissmarley" / "pipeline.yaml").read_text()
+    assert y.count("type: video") == 3 and y.count("endFrame:") == 2   # last clip: start frame only
+    assert 'project: "My Proj"' in y and "duration: 8" in y
+    assert f'startFrame: "{out.resolve()}/images/scene_002.png"' in y
+
+
+def test_export_ffroliva_script_skips_existing_and_quotes(tmp_path, monkeypatch):
+    txt, out = _project(tmp_path)
+    _run(monkeypatch, "export-ffroliva", str(txt), "-o", str(out), "--max-credits", "20")
+    sh = (out / "flow_export_ffroliva" / "run_gflow.sh").read_text()
+    assert sh.count("gflow video i2v") == 3 and sh.count("--end-frame") == 2
+    assert "--max-credits 20" in sh and "[ -f " in sh
+
+
+def test_export_flow_mcp_payload_uses_only_schema_fields(tmp_path, monkeypatch):
+    txt, out = _project(tmp_path)
+    _run(monkeypatch, "export-flow-mcp", str(txt), "-o", str(out))
+    import json
+    pay = json.loads((out / "flow_export_flow_mcp" / "flow_generate.json").read_text())
+    allowed = {"prompt", "type", "model", "aspect_ratio", "duration", "resolution", "max_credits", "variants",
+               "first_frame", "last_frame"}  # subset of GTAI-1/flow-mcp sceneSchema (src/core.ts)
+    assert all(set(s) <= allowed for s in pay["scenes"])
+    assert "last_frame" not in pay["scenes"][-1] and pay["scenes"][0]["first_frame"].startswith("/")
+
+
+def test_exporters_refuse_when_images_missing(tmp_path, monkeypatch):
+    import pytest
+    txt, out = _project(tmp_path)
+    (out / "images" / "scene_002.png").unlink()
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, "export-swissmarley", str(txt), "-o", str(out))

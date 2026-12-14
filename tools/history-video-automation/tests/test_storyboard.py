@@ -34,3 +34,8 @@ def test_incremental_batches_merge():
     sb.parse_text('VIDEO CLIP 1\nAnimation Prompt: "move"', s)
     assert s.scenes[1].image_prompt == "a" and s.scenes[1].video_prompt == "move"
     assert s.scenes[2].image_prompt == "b"
+
+
+def test_prompt_content_characters_are_preserved():
+    s = sb.parse_text('**IMAGE 1**\n**Image Prompt:** "scene_01 with *emphasis*, tag #7 and `code`"')
+    assert s.scenes[1].image_prompt == "scene_01 with *emphasis*, tag #7 and `code`"
